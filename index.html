@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmSubnet Agent</title>
+<style>body{font-family:system-ui;max-width:820px;margin:auto;padding:20px;background:#f7f5ee;color:#17251b}button{background:#17663a;color:#fff;border:0;padding:12px 16px;border-radius:10px;margin:4px;cursor:pointer}button.alt{background:#fff;color:#17663a;border:1px solid #17663a}input{width:100%;padding:12px;margin:10px 0;box-sizing:border-box}.card{background:#fff;padding:16px;border-radius:14px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}label{font-size:14px}.grid input{margin:4px 0}</style>
+<h1>FarmSubnet Agent</h1>
+<p>Poultry, fishing and crop — one farm, growing together.</p>
+<p><b>DEMO mode:</b> deterministic sample data. Every subnet receipt is labelled. No live subnet call is claimed, no keys, no spend.</p>
+<div>
+<button class="alt" onclick="preset('poultry')">Poultry: eggs</button>
+<button class="alt" onclick="preset('fishing')">Fishing: pond fish</button>
+<button class="alt" onclick="preset('crop')">Crop: maize</button>
+</div>
+<input id="q" value="Feed price don rise, sell eggs now or wait?" aria-label="Question">
+<div class="grid">
+<label>Price now (₦/unit)<input id="priceNow" type="number" value="5200"></label>
+<label>Forecast price (₦/unit)<input id="priceForecast" type="number" value="5600"></label>
+<label>Cost (₦/unit)<input id="cost" type="number" value="4300"></label>
+<label>Stock (units)<input id="stock" type="number" value="40"></label>
+</div>
+<button onclick="run()">Ask agent</button>
+<button class="alt" onclick="copySummary()">Copy checkpoint summary</button><div id="out"></div>
+<script type="module">
+import {runAgent, checkpointSummary, DEMO_SCENARIOS} from './src/agent.js';
+window.copySummary=async()=>{const o={};for(const k of ['priceNow','priceForecast','cost','stock'])o[k]=Number(document.getElementById(k).value);
+  const text=checkpointSummary(document.getElementById('q').value,o);
+  try{await navigator.clipboard.writeText(text);alert('Checkpoint summary copied.');}
+  catch{prompt('Copy checkpoint summary:',text);}};
+const $=id=>document.getElementById(id);
+window.preset=arm=>{const s=DEMO_SCENARIOS[arm];$('q').value=s.question;
+  for(const k of ['priceNow','priceForecast','cost','stock']) $(k).value=s[k]; run();};
+window.run=()=>{try{
+  const o={}; for(const k of ['priceNow','priceForecast','cost','stock']) o[k]=Number($(k).value);
+  const r=runAgent($('q').value,o), d=r.decision;
+  $('out').innerHTML=`<div class="card"><b>Arm:</b> ${r.arm} · per ${r.unit}<br><b>Decision:</b> ${d.action}<br>
+  Sell now: ${d.sellNowQty} · Keep: ${d.keepQty}<br>
+  Margin now/unit: ₦${d.marginNowPerUnit.toLocaleString()} · forecast margin/unit: ₦${d.expectedMarginPerUnit.toLocaleString()}<br>
+  Stock value now: ₦${d.stockValueNow.toLocaleString()} · sample direction: ${d.changePct}%<br><i>${d.note}</i></div>`
+  +r.receipts.map(s=>`<div class="card">Receipt · <b>${s.subnet}</b> — ${s.job} · <b>${s.mode}</b><br>${s.output}<br><small>${s.label}</small></div>`).join('');
+}catch(e){$('out').innerHTML=`<div class="card">${e.message}</div>`}};
+run();
+</script></html>
